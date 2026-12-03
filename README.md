@@ -18,7 +18,7 @@
 - 扫到末尾、队列清空后，全屏播放一段完成特效
 - 合集等无法直接入库的免费资产改为自动加入购物车，扫完后一次性结账；结账完成才播放完成特效
 - 面板可拖拽、可折叠：拖动标题栏移动位置，双击标题折叠成迷你条，折叠后按最近一侧停靠
-- 「结账(n)」旁提供「清空购物车」，二次确认后整包清空
+- 「结账(n)」旁提供「清空购物车」，点一下即整包清空并刷新页面
 - 两个快捷入口：**Megascan** 带 Quixel 图标，直达 Quixel Megascans 的免费资产（最新发布排序）；**免费资产** 直达全站免费资产（最新发布排序）
 
 ## 安装方法
@@ -51,6 +51,13 @@
 - 遇到 FAB 限速脚本会自动放慢并等待，稍等片刻即可
 
 ## 版本历史
+
+- **v3.8.4** — 主要变化：
+  - **索引被拒绝不再等于扫描结束**：索引请求失败时，旧代码只记一行日志、等 1.5 秒就返回，页计数与各种连续计数都不动，主循环于是拿着同一个游标一直重试——扫描停在当时的条数上，之后再也不入库，界面上却一直显示“扫描中”。现在失败按次计数，按 5、10、20、40…秒指数退避，连续 8 次后停止本轮并在面板写明状态码，例如「已停止：索引被拒绝 status=429」。
+  - **429 与 Retry-After 一起处理**：站点限流时会给出 `Retry-After`，旧代码忽略它，十个工作线程照旧并发敲门，站点的搜索与角标请求也被挤掉，页面因此弹出它自己的通用错误提示。现在所有请求共用一道暂停闸门：读到 `Retry-After` 就整轮暂停该时长（上限 900 秒），面板状态显示剩余秒数，闸门放开后自动继续。
+  - **限流不再写成永久失败**：领取接口返回 429 时，该资产不再被写进永久失败记录，下一轮会重新尝试；只有真实的 4xx/5xx 结论才保留。
+  - **失败记录可回查**：所有真实拒绝按时间、类型、状态码、URL 记入环形缓冲（保留最近 60 条，同时写入 `localStorage` 的 `fab_bfg_faillog_v3`），控制台执行 `FAB_BFG.failLog()` 即可看到，面板只显示最后一行的限制不再影响排查。
+  - **导入节奏更稳**：`CONFIG.cooldownEvery` 由 800 改为 60，`cooldownMs` 由 3500 改为 6000，配合上面的暂停闸门，长时间批量入库更不容易触发站点限流。
 
 - **v3.8.3** — 主要变化：
   - **合集按子项逐条核对归属**：`ownsBundledListing` 与 `acquired` 一样，只要拥有其中一条子资产就为真，不能用来判断“整包已拥有”。现在读取合集的子项清单，逐条查询状态，只有全部子项都已拥有才跳过；只拥有部分的合集照常领取或加入购物车。
@@ -129,7 +136,7 @@ A Tampermonkey script that collects all free assets from the FAB marketplace int
 - A full-screen finish effect plays once the last page is scanned and the queue is empty
 - Bundles and other free types that the claim endpoint refuses are put in the cart automatically; one checkout at the end collects them, and the finish effect waits for that order
 - The panel can be dragged and collapsed: drag the title bar to move it, double-click the title to fold it into a mini bar, and it docks to the nearest side on release
-- A cart clear button sits next to Checkout(n) and empties the cart after one confirmation
+- A cart clear button sits next to Checkout(n) and empties the whole cart on one click, then reloads the page
 - Two shortcuts: **Megascan**, with the Quixel mark, opens the Quixel Megascans free listings sorted by newest; **Free assets** opens the whole free catalogue in the same order
 
 ## Installation
@@ -162,6 +169,13 @@ A Tampermonkey script that collects all free assets from the FAB marketplace int
 - If FAB starts throttling, the script slows down and waits by itself — a short pause is enough
 
 ## Version History
+
+- **v3.8.4** — what changed:
+  - **A refused index request no longer reads as the end of the catalogue**: on a failed index call the old code logged one line, slept 1.5s and returned with every counter untouched, so the main loop asked for the same cursor again and again - the scan froze at whatever count it had reached and nothing could be imported any more while the panel still said "scanning". Failures are now counted, backed off at 5, 10, 20, 40 seconds and so on, and after eight in a row the run stops and names the status, e.g. "Stopped: index refused status=429".
+  - **429 and Retry-After are honoured together**: FAB sends `Retry-After` when it throttles, and ignoring it while ten workers kept knocking also starved the page's own search and badge requests, which is what makes the site show its generic error notice. Every request now passes one shared pause gate: the header pauses the whole run for that long (capped at 900 seconds), the panel shows the remaining seconds, and work resumes by itself.
+  - **A throttle is no longer recorded as a permanent failure**: a 429 on the claim endpoint is not written into the permanent failure list any more, so the next run tries that asset again; only a real 4xx/5xx verdict is kept.
+  - **The failures can be read back**: every real refusal is kept with its time, kind, status and URL in a ring buffer (last 60, mirrored to `localStorage` key `fab_bfg_faillog_v3`) and printed by `FAB_BFG.failLog()` in the console, so the single log line in the panel no longer limits what can be investigated.
+  - **A steadier import rhythm**: `CONFIG.cooldownEvery` drops from 800 to 60 and `cooldownMs` rises from 3500 to 6000, which together with the pause gate keeps a long batch further away from the site's limits.
 
 - **v3.8.3** — what changed:
   - **Bundle ownership is checked child by child**: `ownsBundledListing`, like `acquired`, turns true as soon as one bundled listing is owned, so it cannot answer "the whole bundle is already owned". The children are now read from the bundle and looked up one by one; only a bundle whose every child is owned is skipped, and a partly owned one is claimed or parked as usual.

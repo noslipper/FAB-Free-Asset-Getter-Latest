@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        FAB Free Asset Getter
 // @namespace   https://greasyfork.org/en/users/313682-没拖鞋
-// @version     3.8.3
+// @version     3.8.4
 // @description Bulk-import free FAB assets (whole free catalogue or one seller) into your library through the FAB API: streaming scan-and-import in adjustable batches, optional ownership check, resumable cursor. Fork of the original by subtixx.
 // @author      noslipper
 // @homepageURL https://greasyfork.org/zh-CN/scripts/534044-fab-free-asset-getter
@@ -86,8 +86,12 @@
         retries: 3,
         waveDelay: 45,            // ms of rest between two assets on the same worker
         waveJitter: 120,          // extra random spread so the burst stays polite
-        cooldownEvery: 800,       // every N imported assets take a longer break
-        cooldownMs: 3500,
+        cooldownEvery: 60,        // every N imported assets take a longer break
+        cooldownMs: 6000,
+        // A refused index request is a throttle, not the end of the catalogue.
+        // These bound how long the scan keeps believing that before it stops.
+        indexBackoffMax: 8,       // consecutive failed index requests before stopping
+        holdMax: 900,             // longest Retry-After (seconds) that will be honoured
 
         // Ownership check: "auto" detects whether the account hides assets
         // already in the library (Fab's "hide library items" preference).
@@ -166,6 +170,12 @@
             logThrottled: "Throttled (status={0}), concurrency down to {1}",
             logMaxPages: "Hit the per-run page cap ({0}), stopping here",
             logIndexFail: "Search request failed status={0}, retrying",
+            logIndexBackoff: "Index request failed status={0} (attempt {1}), retrying in {2}s",
+            logIndexGiveUp: "Index refused status={0} {1} times in a row, stopped - start again later",
+            logHold: "Site asked to slow down ({1}): pausing {0}s",
+            statusHold: "Throttled - {0}s",
+            statusIndexStop: "Stopped: index refused status={0}",
+            toastIndexStop: "Fab refused the index request status={0} after {1} imports - start again later",
             logIndexFatal: "First index page failed status={0}",
             logEmptyPage: "Index returned no results (attempt {0}), cooling down",
             logEmptyFatal: "Search returned nothing, the site may be blocking — try later",
@@ -247,6 +257,12 @@
             logThrottled: "被限速（status={0}），并发降到 {1}",
             logMaxPages: "达到单次扫描上限 {0} 页，本次到此为止",
             logIndexFail: "索引页请求失败 status={0}，稍后重试",
+            logIndexBackoff: "索引页失败 status={0}（第 {1} 次），{2}s 后重试",
+            logIndexGiveUp: "索引页连续失败 status={0} ×{1}，已停止，稍后再点开始",
+            logHold: "站点要求降速（{1}），暂停 {0}s",
+            statusHold: "限速中 · {0}s",
+            statusIndexStop: "已停止：索引被拒绝 status={0}",
+            toastIndexStop: "站点拒绝索引请求 status={0}（本轮已入库 {1} 条），稍后再试",
             logIndexFatal: "首页索引失败 status={0}",
             logEmptyPage: "索引页返回空结果（第 {0} 次），限速嫌疑，冷却后再取",
             logEmptyFatal: "搜索接口返回空结果，疑似风控，请稍后再试",
@@ -328,6 +344,12 @@
             logThrottled: "被限速（status={0}），併發降到 {1}",
             logMaxPages: "達到單次掃描上限 {0} 頁，本次到此為止",
             logIndexFail: "索引頁請求失敗 status={0}，稍後重試",
+            logIndexBackoff: "索引頁失敗 status={0}（第 {1} 次），{2}s 後重試",
+            logIndexGiveUp: "索引頁連續失敗 status={0} ×{1}，已停止，稍後再按開始",
+            logHold: "站點要求降速（{1}），暫停 {0}s",
+            statusHold: "限速中 · {0}s",
+            statusIndexStop: "已停止：索引被拒絕 status={0}",
+            toastIndexStop: "站點拒絕索引請求 status={0}（本輪已入庫 {1} 條），稍後再試",
             logIndexFatal: "首頁索引失敗 status={0}",
             logEmptyPage: "索引頁回傳空結果（第 {0} 次），疑似限速，冷卻後再取",
             logEmptyFatal: "搜尋介面回傳空結果，疑似風控，請稍後再試",
@@ -409,6 +431,12 @@
             logThrottled: "制限されています（status={0}）。並列を {1} に下げました",
             logMaxPages: "1 回の走査上限 {0} ページに達しました",
             logIndexFail: "検索リクエスト失敗 status={0}。後で再試行します",
+            logIndexBackoff: "検索リクエスト失敗 status={0}（{1} 回目）、{2}s 後に再試行",
+            logIndexGiveUp: "検索リクエストが status={0} で {1} 回連続失敗、停止しました。後で再開してください",
+            logHold: "サイトから速度制限の指示（{1}）。{0}s 停止します",
+            statusHold: "制限中 · {0}s",
+            statusIndexStop: "停止：検索が拒否されました status={0}",
+            toastIndexStop: "検索リクエストが status={0} で拒否されました（今回 {1} 件追加済み）。後で再試行してください",
             logIndexFatal: "最初の索引ページが失敗 status={0}",
             logEmptyPage: "索引が空でした（{0} 回目）。制限の可能性があるため冷却します",
             logEmptyFatal: "検索が空を返しました。サイト側の制限の可能性があります",
@@ -490,6 +518,12 @@
             logThrottled: "속도 제한(status={0}), 동시를 {1}로 낮춤",
             logMaxPages: "1회 스캔 상한 {0} 페이지 도달, 여기서 종료",
             logIndexFail: "검색 요청 실패 status={0}, 잠시 후 재시도",
+            logIndexBackoff: "검색 요청 실패 status={0} ({1}번째), {2}초 후 재시도",
+            logIndexGiveUp: "검색 요청이 status={0}(으)로 {1}회 연속 실패해 중지했습니다. 나중에 다시 시작하세요",
+            logHold: "사이트가 속도 제한을 요청했습니다({1}). {0}초 대기",
+            statusHold: "제한 중 · {0}s",
+            statusIndexStop: "중지됨: 검색이 거부되었습니다 status={0}",
+            toastIndexStop: "검색 요청이 status={0}(으)로 거부되었습니다(이번 {1}건 저장). 나중에 다시 시도하세요",
             logIndexFatal: "첫 인덱스 페이지 실패 status={0}",
             logEmptyPage: "인덱스가 빈 결과({0}회차), 제한 의심되어 냉각합니다",
             logEmptyFatal: "검색이 빈 결과를 반환했습니다. 사이트 제한일 수 있습니다",
@@ -571,6 +605,12 @@
             logThrottled: "Gedrosselt (status={0}), Parallelität auf {1} gesenkt",
             logMaxPages: "Seitenlimit pro Lauf ({0}) erreicht, hier beendet",
             logIndexFail: "Suchanfrage fehlgeschlagen status={0}, später erneut",
+            logIndexBackoff: "Index-Anfrage fehlgeschlagen status={0} (Versuch {1}), neuer Versuch in {2}s",
+            logIndexGiveUp: "Index {1}-mal hintereinander mit status={0} abgelehnt, gestoppt - später neu starten",
+            logHold: "Seite verlangt Drosselung ({1}): {0}s Pause",
+            statusHold: "Gedrosselt - {0}s",
+            statusIndexStop: "Gestoppt: Index abgelehnt status={0}",
+            toastIndexStop: "Fab hat die Index-Anfrage mit status={0} abgelehnt (nach {1} Importen) - später neu starten",
             logIndexFatal: "Erste Indexseite fehlgeschlagen status={0}",
             logEmptyPage: "Index lieferte kein Ergebnis (Versuch {0}), abkühlen",
             logEmptyFatal: "Suche lieferte nichts, evtl. blockiert die Seite — später erneut",
@@ -652,6 +692,12 @@
             logThrottled: "Limité (status={0}), parallélisme réduit à {1}",
             logMaxPages: "Limite de pages par exécution ({0}) atteinte, arrêt ici",
             logIndexFail: "Requête de recherche échouée status={0}, nouvelle tentative",
+            logIndexBackoff: "Requête d'index échouée status={0} (essai {1}), nouvelle tentative dans {2}s",
+            logIndexGiveUp: "Index refusé status={0} {1} fois de suite, arrêt - relancez plus tard",
+            logHold: "Le site demande de ralentir ({1}) : pause de {0}s",
+            statusHold: "Limité - {0}s",
+            statusIndexStop: "Arrêté : index refusé status={0}",
+            toastIndexStop: "Fab a refusé la requête d'index status={0} (après {1} imports) - relancez plus tard",
             logIndexFatal: "Première page d'index échouée status={0}",
             logEmptyPage: "Index vide (tentative {0}), pause de refroidissement",
             logEmptyFatal: "La recherche ne renvoie rien, le site bloque peut-être — réessayez plus tard",
@@ -733,6 +779,12 @@
             logThrottled: "Limitado (status={0}), concurrencia reducida a {1}",
             logMaxPages: "Límite de páginas por ejecución ({0}) alcanzado, se detiene aquí",
             logIndexFail: "Búsqueda falló status={0}, reintentando",
+            logIndexBackoff: "Petición de índice fallida status={0} (intento {1}), reintento en {2}s",
+            logIndexGiveUp: "Índice rechazado status={0} {1} veces seguidas, detenido - vuelve a empezar más tarde",
+            logHold: "El sitio pide reducir el ritmo ({1}): pausa de {0}s",
+            statusHold: "Limitado - {0}s",
+            statusIndexStop: "Detenido: índice rechazado status={0}",
+            toastIndexStop: "Fab rechazó la petición de índice status={0} (tras {1} importaciones) - inténtalo más tarde",
             logIndexFatal: "Primera página del índice falló status={0}",
             logEmptyPage: "Índice sin resultados (intento {0}), enfriando",
             logEmptyFatal: "La búsqueda no devuelve nada, puede que el sitio esté bloqueando — inténtalo más tarde",
@@ -814,6 +866,12 @@
             logThrottled: "Limitado (status={0}), concurrencia reducida a {1}",
             logMaxPages: "Límite de páginas por ejecución ({0}) alcanzado, se detiene aquí",
             logIndexFail: "Búsqueda falló status={0}, reintentando",
+            logIndexBackoff: "Petición de índice fallida status={0} (intento {1}), reintento en {2}s",
+            logIndexGiveUp: "Índice rechazado status={0} {1} veces seguidas, detenido - vuelve a iniciar más tarde",
+            logHold: "El sitio pide bajar el ritmo ({1}): pausa de {0}s",
+            statusHold: "Limitado - {0}s",
+            statusIndexStop: "Detenido: índice rechazado status={0}",
+            toastIndexStop: "Fab rechazó la petición de índice status={0} (tras {1} importaciones) - inténtalo más tarde",
             logIndexFatal: "Primera página del índice falló status={0}",
             logEmptyPage: "Índice sin resultados (intento {0}), enfriando",
             logEmptyFatal: "La búsqueda no devuelve nada, puede que el sitio esté bloqueando — intenta más tarde",
@@ -895,6 +953,12 @@
             logThrottled: "Limitato (status={0}), concorrenza ridotta a {1}",
             logMaxPages: "Limite pagine per esecuzione ({0}) raggiunto, mi fermo qui",
             logIndexFail: "Richiesta di ricerca fallita status={0}, riprovo",
+            logIndexBackoff: "Richiesta indice non riuscita status={0} (tentativo {1}), nuovo tentativo tra {2}s",
+            logIndexGiveUp: "Indice rifiutato status={0} {1} volte di fila, fermato - riavvia più tardi",
+            logHold: "Il sito chiede di rallentare ({1}): pausa di {0}s",
+            statusHold: "Limitato - {0}s",
+            statusIndexStop: "Fermato: indice rifiutato status={0}",
+            toastIndexStop: "Fab ha rifiutato la richiesta indice status={0} (dopo {1} import) - riprova più tardi",
             logIndexFatal: "Prima pagina indice fallita status={0}",
             logEmptyPage: "Indice senza risultati (tentativo {0}), raffreddo",
             logEmptyFatal: "La ricerca non restituisce nulla, forse il sito blocca — riprova più tardi",
@@ -976,6 +1040,12 @@
             logThrottled: "Limitowanie (status={0}), równoległość obniżona do {1}",
             logMaxPages: "Osiągnięto limit stron na uruchomienie ({0}), kończę",
             logIndexFail: "Zapytanie wyszukiwania nieudane status={0}, ponawiam",
+            logIndexBackoff: "Żądanie indeksu nie powiodło się status={0} (próba {1}), ponowna próba za {2}s",
+            logIndexGiveUp: "Indeks odrzucony status={0} {1} razy z rzędu, zatrzymano - uruchom ponownie później",
+            logHold: "Strona prosi o zwolnienie tempa ({1}): pauza {0}s",
+            statusHold: "Ograniczenie - {0}s",
+            statusIndexStop: "Zatrzymano: indeks odrzucony status={0}",
+            toastIndexStop: "Fab odrzucił żądanie indeksu status={0} (po {1} importach) - spróbuj później",
             logIndexFatal: "Pierwsza strona indeksu nieudana status={0}",
             logEmptyPage: "Indeks bez wyników (próba {0}), schładzam",
             logEmptyFatal: "Wyszukiwanie nic nie zwraca, witryna może blokować — spróbuj później",
@@ -1057,6 +1127,12 @@
             logThrottled: "Limitado (status={0}), concorrência reduzida para {1}",
             logMaxPages: "Limite de páginas por execução ({0}) atingido, parando aqui",
             logIndexFail: "Pesquisa falhou status={0}, tentando de novo",
+            logIndexBackoff: "Requisição de índice falhou status={0} (tentativa {1}), nova tentativa em {2}s",
+            logIndexGiveUp: "Índice recusado status={0} {1} vezes seguidas, parado - comece de novo mais tarde",
+            logHold: "O site pediu para desacelerar ({1}): pausa de {0}s",
+            statusHold: "Limitado - {0}s",
+            statusIndexStop: "Parado: índice recusado status={0}",
+            toastIndexStop: "O Fab recusou a requisição de índice status={0} (após {1} importações) - tente mais tarde",
             logIndexFatal: "Primeira página do índice falhou status={0}",
             logEmptyPage: "Índice sem resultados (tentativa {0}), resfriando",
             logEmptyFatal: "A pesquisa não retorna nada, o site pode estar bloqueando — tente mais tarde",
@@ -1138,6 +1214,12 @@
             logThrottled: "Ограничение (status={0}), потоки снижены до {1}",
             logMaxPages: "Достигнут лимит страниц за запуск ({0}), останавливаюсь",
             logIndexFail: "Запрос поиска не удался status={0}, повторяю",
+            logIndexBackoff: "Запрос индекса не выполнен status={0} (попытка {1}), повтор через {2} с",
+            logIndexGiveUp: "Индекс отклонён status={0} {1} раз подряд, остановлено - запустите позже",
+            logHold: "Сайт просит снизить темп ({1}): пауза {0} с",
+            statusHold: "Ограничение - {0} с",
+            statusIndexStop: "Остановлено: индекс отклонён status={0}",
+            toastIndexStop: "Fab отклонил запрос индекса status={0} (после {1} импортов) - повторите позже",
             logIndexFatal: "Первая страница индекса не удалась status={0}",
             logEmptyPage: "Индекс без результатов (попытка {0}), остываю",
             logEmptyFatal: "Поиск ничего не вернул, возможно сайт блокирует — попробуйте позже",
@@ -1219,6 +1301,12 @@
             logThrottled: "Sınırlandırıldı (status={0}), eşzamanlılık {1} değerine düştü",
             logMaxPages: "Çalıştırma başına sayfa sınırı ({0}) aşıldı, burada duruyorum",
             logIndexFail: "Arama isteği başarısız status={0}, yeniden deniyorum",
+            logIndexBackoff: "Dizin isteği başarısız status={0} (deneme {1}), {2}s sonra yeniden denenecek",
+            logIndexGiveUp: "Dizin {1} kez üst üste status={0} ile reddedildi, durduruldu - sonra yeniden başlatın",
+            logHold: "Site yavaşlamanızı istiyor ({1}): {0}s duraklama",
+            statusHold: "Sınırlandı - {0}s",
+            statusIndexStop: "Durduruldu: dizin reddedildi status={0}",
+            toastIndexStop: "Fab dizin isteğini status={0} ile reddetti ({1} içe aktarma sonrası) - sonra tekrar deneyin",
             logIndexFatal: "İlk dizin sayfası başarısız status={0}",
             logEmptyPage: "Dizin sonuçsuz ({0}. deneme), soğutuyorum",
             logEmptyFatal: "Arama bir şey döndürmüyor, site engelliyor olabilir — sonra deneyin",
@@ -1301,6 +1389,12 @@
             logThrottled: "تقييد (status={0})، خُفّض التوازي إلى {1}",
             logMaxPages: "بلغنا حد الصفحات لكل تشغيل ({0})، توقف هنا",
             logIndexFail: "فشل طلب البحث status={0}، أعيد المحاولة",
+            logIndexBackoff: "فشل طلب الفهرس status={0} (المحاولة {1})، إعادة المحاولة بعد {2} ثانية",
+            logIndexGiveUp: "رُفض الفهرس status={0} {1} مرات متتالية، تم الإيقاف - ابدأ لاحقًا",
+            logHold: "الموقع يطلب الإبطاء ({1}): إيقاف مؤقت {0} ثانية",
+            statusHold: "مُقيَّد - {0} ثانية",
+            statusIndexStop: "تم الإيقاف: رُفض الفهرس status={0}",
+            toastIndexStop: "رفض Fab طلب الفهرس status={0} (بعد {1} عملية إضافة) - حاول لاحقًا",
             logIndexFatal: "فشلت صفحة الفهرس الأولى status={0}",
             logEmptyPage: "الفهرس بلا نتائج (المحاولة {0})، تبريد",
             logEmptyFatal: "البحث لا يعيد شيئًا، قد يكون الموقع يحجب — حاول لاحقًا",
@@ -1624,6 +1718,50 @@
         }
     }
 
+    // The panel only keeps the last log line, and the interesting run is always
+    // the one that broke. Every real refusal is kept in a small ring buffer that
+    // survives a reload, so "what did the site answer" is readable afterwards.
+    function recordFail(kind, status, url) {
+        runtime.failLog = runtime.failLog || [];
+        runtime.failLog.push({ t: Date.now(), kind: kind, status: status, url: String(url || "").slice(0, 160) });
+        if (runtime.failLog.length > 60) runtime.failLog.shift();
+        try { localStorage.setItem("fab_bfg_faillog_v3", JSON.stringify(runtime.failLog.slice(-40))); } catch (e) { /* ignore */ }
+    }
+
+    // A throttled burst is answered with 429 and, when FAB means it, a
+    // Retry-After. Ignoring that header is what turned one throttle into a
+    // retry storm that also starved the page's own requests.
+    function retryAfterMs(r) {
+        try {
+            const v = r.headers.get("retry-after");
+            if (!v) return 0;
+            const n = parseInt(v, 10);
+            if (!isNaN(n) && n > 0) return Math.min(CONFIG.holdMax, n) * 1000;
+            const at = Date.parse(v);
+            if (!isNaN(at)) return Math.max(0, Math.min(CONFIG.holdMax * 1000, at - Date.now()));
+        } catch (e) { /* ignore */ }
+        return 0;
+    }
+
+    function holdFor(ms, status) {
+        if (!ms) return;
+        const until = Date.now() + ms;
+        if (until <= (runtime.holdUntil || 0)) return;
+        runtime.holdUntil = until;
+        log(t("logHold", Math.round(ms / 1000), status));
+    }
+
+    // One gate for every worker: when the account is being throttled there is
+    // nothing to gain from letting ten of them knock at the same moment.
+    async function waitHold() {
+        while (!runtime.aborted) {
+            const left = (runtime.holdUntil || 0) - Date.now();
+            if (left <= 0) return;
+            setStatus(t("statusHold", Math.ceil(left / 1000)));
+            await sleep(Math.min(left, 1000));
+        }
+    }
+
     // Every request gets a hard ceiling: one connection that never answers
     // would otherwise freeze a worker for the rest of the run.
     async function fetchWithTimeout(url, opts, ms) {
@@ -1642,6 +1780,7 @@
         let status = -1;
         for (let attempt = 0; attempt <= retries; attempt++) {
             if (runtime.aborted) return { ok: false, aborted: true, status: -2 };
+            await waitHold();
             try {
                 const r = await fetchWithTimeout(url, { headers: apiHeaders(), credentials: credentials });
                 const ct = (r.headers.get("content-type") || "").toLowerCase();
@@ -1656,6 +1795,10 @@
                 status = r.status;
                 if (r.status === 429 || r.status >= 500 || ct.indexOf("json") < 0) {
                     noteThrottled(r.status);
+                    if (r.status === 429) {
+                        recordFail("throttle", 429, url);
+                        holdFor(retryAfterMs(r) || (attempt >= retries - 1 ? 30000 : 0), 429);
+                    }
                     await sleep(1500 + attempt * 2500 + Math.random() * 800);
                     continue;
                 }
@@ -2065,10 +2208,13 @@
                 }
                 if (r.status === 429 || r.status >= 500) {
                     noteThrottled(r.status);
+                    recordFail("claim", r.status, "/i/listings/" + uid + "/add-to-library");
+                    if (r.status === 429) holdFor(retryAfterMs(r) || (attempt >= attempts - 1 ? 30000 : 0), 429);
                     lastHttp = { status: r.status, body: txt.slice(0, 200) };
                     await sleep(1500 + attempt * 2500 + Math.random() * 800);
                     continue;
                 }
+                recordFail("claim", r.status, "/i/listings/" + uid + "/add-to-library");
                 return { ok: false, status: r.status, body: txt.slice(0, 200) };
             } catch (e) {
                 await sleep(1200 * (attempt + 1));
@@ -2104,10 +2250,28 @@
         if (r.auth) throw { fatal: "auth" };
         if (!r.ok) {
             if (runtime.pages === 0) throw { fatal: "index", message: t("logIndexFatal", r.status) };
-            log(t("logIndexFail", r.status));
-            await sleep(1500);
+            // A refused index request used to log, sleep 1.5s and return false
+            // with every streak still zero, so run() called it again with the
+            // same cursor for ever: the scan wedged at whatever count it had
+            // reached and nothing could be imported any more. Failures are now
+            // counted, backed off exponentially and finally reported.
+            const streak = runtime.indexFailStreak = (runtime.indexFailStreak || 0) + 1;
+            recordFail("index", r.status, "/i/listings/search");
+            if (r.status === 401) throw { fatal: "auth" };
+            if (streak >= CONFIG.indexBackoffMax) {
+                runtime.lastError = "index";
+                runtime.lastStatus = r.status;
+                runtime.aborted = true;
+                log(t("logIndexGiveUp", r.status, streak));
+                return false;
+            }
+            const wait = Math.min(300000, 5000 * Math.pow(2, streak - 1));
+            log(t("logIndexBackoff", r.status, streak, Math.round(wait / 1000)));
+            setStatus(t("statusHold", Math.round(wait / 1000)));
+            await sleep(wait);
             return false;
         }
+        runtime.indexFailStreak = 0;
 
         const results = (r.data && r.data.results) || [];
         // 200 + zero results + no cursor: either FAB's soft block or the true end.
@@ -2500,10 +2664,13 @@
             } else {
                 runtime.stats.failed++;
                 runtime.failStreak = (runtime.failStreak || 0) + 1;
+                if (added.status !== -1) recordFail("claim", added.status, item.uid);
                 // Only a real answer is remembered. A transport failure is left
                 // out so the next run tries the asset again instead of treating
-                // a lost connection as a permanent rejection.
-                if (added.status !== -1) store.failed[item.uid] = "status " + added.status + (added.body ? " " + added.body : "");
+                // a lost connection as a permanent rejection - and a 429 is a
+                // throttle, not a verdict on the listing, so it is not written
+                // down as one either.
+                if (added.status !== -1 && added.status !== 429) store.failed[item.uid] = "status " + added.status + (added.body ? " " + added.body : "");
             }
         }
     }
@@ -2693,8 +2860,15 @@
             runtime.stats.finishedAt = Date.now();
             saveStore();
             if (runtime.aborted) {
-                setStatus(runtime.lastError === "auth" ? t("statusAbortedAuth") : t("statusAbortedUser"));
-                toast(runtime.lastError === "auth" ? t("toastAbortAuth") : t("toastAbortUser"), "warning", 5000);
+                if (runtime.lastError === "index") {
+                    // Stopped because the site kept refusing the index: name the
+                    // status code instead of reporting a generic "stopped".
+                    setStatus(t("statusIndexStop", runtime.lastStatus || "?"));
+                    toast(t("toastIndexStop", runtime.lastStatus || "?", runtime.stats.added), "error", 9000);
+                } else {
+                    setStatus(runtime.lastError === "auth" ? t("statusAbortedAuth") : t("statusAbortedUser"));
+                    toast(runtime.lastError === "auth" ? t("toastAbortAuth") : t("toastAbortUser"), "warning", 5000);
+                }
             } else if (runtime.endReached) {
                 setStatus(t("statusEnd", runtime.stats.added, runtime.stats.failed));
                 toast(t("toastEnd", runtime.stats.added, runtime.stats.failed), "success", 6000);
@@ -3360,7 +3534,7 @@
             cursor: "move", userSelect: "none", touchAction: "none"
         });
         const title = document.createElement("strong");
-        title.textContent = t("name") + " v3.8.3";
+        title.textContent = t("name") + " v3.8.4";
         title.id = "fab-bfg-title";
         title.style.cssText = "font-size:13px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap";
         const headRight = document.createElement("span");
@@ -4014,6 +4188,9 @@
     // Public handles: debugging from the console, and the test harness.
     window.FAB_BFG = {
         config: CONFIG,
+        // What the site actually answered, newest last. Read it in the console
+        // with FAB_BFG.failLog() after a run that stopped early.
+        failLog: function () { return (runtime.failLog || []).slice(); },
         runtime: runtime,
         store: function () { return store; },
         start: start,
