@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        FAB Free Asset Getter
 // @namespace   https://greasyfork.org/en/users/313682-没拖鞋
-// @version     3.8.4
+// @version     3.8.5
 // @description Bulk-import free FAB assets (whole free catalogue or one seller) into your library through the FAB API: streaming scan-and-import in adjustable batches, optional ownership check, resumable cursor. Fork of the original by subtixx.
 // @author      noslipper
 // @homepageURL https://greasyfork.org/zh-CN/scripts/534044-fab-free-asset-getter
@@ -107,6 +107,13 @@
     };
 
     const PANEL_ID = "fab-bfg-panel";
+    // Which copy of this script owns the page. The installed userscript and a
+    // manually injected build can both be alive at once, and the site can clone
+    // the subtree the panel sits in after a route change - so ownership is
+    // claimed on window and the panel is identified by node, not by id.
+    const INSTANCE_ID = Math.random().toString(36).slice(2) + Date.now().toString(36);
+    let isOwner = true;
+    let panelRef = null;
     const STORE_PREFIX = "fab_bfg_state_v3:";
 
     /* ------------------------------------------------------------------
@@ -3490,32 +3497,69 @@
         return /^\/(cart|payment)(\/|$)/i.test(p) || /\/payment\/web\//i.test(p);
     }
 
-    // Exactly one panel per page: after ours is in the DOM, any other element
-    // carrying the same id (an older copy of this script, or a copy injected
-    // before the page finished loading) is dropped.
-    function keepSinglePanel(panel) {
-        function prune() {
-            const all = document.querySelectorAll('[id="' + PANEL_ID + '"]');
-            if (all.length < 2) return;
-            const keep = all[0];
-            for (let i = all.length - 1; i >= 1; i--) {
-                const el = all[i];
-                if (el && el.parentNode) el.parentNode.removeChild(el);
-                if (el === panel) panel.__dropped = true;
-            }
-            if (keep === panel) return;
+    function claimOwnership() {
+        try { window.__FAB_BFG_OWNER = INSTANCE_ID; } catch (e) { /* ignore */ }
+        isOwner = true;
+    }
+
+    // Exactly one panel, for the whole life of the page. Two things used to put
+    // a second one on screen: an older copy of the script still alive (both
+    // looked for the id before either had mounted), and the site moving or
+    // cloning the subtree the panel lived in - a clone keeps the id, and a
+    // fixed panel inside a transformed container is drawn nowhere near the
+    // corner. Both are handled here: identity decides what survives, and the
+    // panel is re-mounted under <html> whenever something else takes it.
+    function enforceSinglePanel() {
+        if (!panelRef || !isOwner) return;
+        let owner = "";
+        try { owner = window.__FAB_BFG_OWNER || ""; } catch (e) { /* ignore */ }
+        if (owner && owner !== INSTANCE_ID) {
+            // A newer copy took over: hand the page over and go quiet instead of
+            // fighting over the slot every few seconds.
+            isOwner = false;
+            try { pause(); } catch (e) { /* ignore */ }
+            if (panelRef.parentNode) panelRef.parentNode.removeChild(panelRef);
+            return;
         }
-        prune();
-        // A second copy can arrive a moment later (DOMContentLoaded, SPA route
-        // change), so check again shortly after.
-        setTimeout(prune, 250);
-        setTimeout(prune, 1200);
-        setTimeout(prune, 4000);
+        const all = document.querySelectorAll('[id="' + PANEL_ID + '"]');
+        for (let i = 0; i < all.length; i++) {
+            const node = all[i];
+            if (node === panelRef) continue;
+            if (node.parentNode) node.parentNode.removeChild(node);
+        }
+        if (panelRef.parentNode !== document.documentElement) {
+            document.documentElement.appendChild(panelRef);
+        }
+    }
+
+    function keepSinglePanel(panel) {
+        panelRef = panel;
+        claimOwnership();
+        enforceSinglePanel();
+        // A duplicate can appear minutes later (route change, re-render), so the
+        // page is watched instead of being checked three times and forgotten.
+        if (window.MutationObserver) {
+            let pending = false;
+            const obs = new MutationObserver(function () {
+                if (pending) return;
+                pending = true;
+                setTimeout(function () { pending = false; enforceSinglePanel(); }, 200);
+            });
+            try { obs.observe(document.documentElement, { childList: true, subtree: true }); } catch (e) { /* ignore */ }
+        }
+        setInterval(enforceSinglePanel, 5000);
     }
 
     function buildUI() {
-        if (document.getElementById(PANEL_ID)) return;
+        if (panelRef && panelRef.parentNode) { enforceSinglePanel(); return; }
         if (isCheckoutPage()) return;
+        claimOwnership();
+        // Whatever still carries the id belongs to an older copy of the script
+        // or to a clone the site left behind: drop it before taking the slot.
+        const stale = document.querySelectorAll('[id="' + PANEL_ID + '"]');
+        for (let i = 0; i < stale.length; i++) {
+            if (stale[i].parentNode) stale[i].parentNode.removeChild(stale[i]);
+        }
 
         const panel = document.createElement("div");
         panel.id = PANEL_ID;
@@ -3534,7 +3578,7 @@
             cursor: "move", userSelect: "none", touchAction: "none"
         });
         const title = document.createElement("strong");
-        title.textContent = t("name") + " v3.8.4";
+        title.textContent = t("name") + " v3.8.5";
         title.id = "fab-bfg-title";
         title.style.cssText = "font-size:13px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap";
         const headRight = document.createElement("span");
@@ -3858,7 +3902,10 @@
             swScroll: swScroll, swFx: swFx,
             btnStart: btnStart, btnPause: btnPause, btnImport: btnImport, btnStop: btnStop
         };
-        document.body.appendChild(panel);
+        // <html> rather than <body>: a fixed panel whose ancestor carries a
+        // transform is positioned against that ancestor, which is how a copy
+        // ended up floating mid-page instead of in its corner.
+        document.documentElement.appendChild(panel);
         // Two copies of the script can be injected into the same page (the
         // installed userscript plus a manual paste). Both check for the panel
         // before creating one, so they can still race: keep exactly one.

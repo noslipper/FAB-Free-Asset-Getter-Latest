@@ -52,6 +52,12 @@
 
 ## 版本历史
 
+- **v3.8.5** — 主要变化：
+  - **任何情况下只保留一个面板**：此前去重只比对 `id`，而且在 0.25、1.2、4 秒查三次就结束，脚本里的两处“先查再建”仍可能同时通过，站点在路由切换时复制出的子树也会带着同一个 `id` 留在页面上，于是出现两个卡片。现在改为按节点身份判定，只保留本实例那一个，其余一律移除。
+  - **面板挂到 `<html>`**：`position: fixed` 的元素如果祖先带 `transform`，会相对该祖先定位——这就是副本出现在页面中间、而不是右上角的原因。挂到根元素后位置只跟视口有关。
+  - **持续守护而不是查三次**：页面不再只在那三个时间点检查，改用 MutationObserver（200 毫秒去抖）加 5 秒一次兜底，几分钟后冒出来的副本同样会被清掉；面板被站点挪进别的容器时会被移回根元素。
+  - **两份脚本同时存在时有明确归属**：后启动的实例通过 `window.__FAB_BFG_OWNER` 接管页面，旧副本自动摘掉自己的面板并暂停，不会互相反复删除造成闪烁。
+
 - **v3.8.4** — 主要变化：
   - **索引被拒绝不再等于扫描结束**：索引请求失败时，旧代码只记一行日志、等 1.5 秒就返回，页计数与各种连续计数都不动，主循环于是拿着同一个游标一直重试——扫描停在当时的条数上，之后再也不入库，界面上却一直显示“扫描中”。现在失败按次计数，按 5、10、20、40…秒指数退避，连续 8 次后停止本轮并在面板写明状态码，例如「已停止：索引被拒绝 status=429」。
   - **429 与 Retry-After 一起处理**：站点限流时会给出 `Retry-After`，旧代码忽略它，十个工作线程照旧并发敲门，站点的搜索与角标请求也被挤掉，页面因此弹出它自己的通用错误提示。现在所有请求共用一道暂停闸门：读到 `Retry-After` 就整轮暂停该时长（上限 900 秒），面板状态显示剩余秒数，闸门放开后自动继续。
@@ -169,6 +175,12 @@ A Tampermonkey script that collects all free assets from the FAB marketplace int
 - If FAB starts throttling, the script slows down and waits by itself — a short pause is enough
 
 ## Version History
+
+- **v3.8.5** — what changed:
+  - **One panel, always**: the old de-duplication compared the id only and stopped looking after three checks at 0.25, 1.2 and 4 seconds. Two copies of the script could still pass the "check then build" test at the same moment, and a subtree the site cloned on a route change kept the same id, so two cards appeared. Ownership is now decided by node identity: this instance's panel is the only one kept.
+  - **The panel is mounted on `<html>`**: a `position: fixed` element is positioned against any ancestor that carries a transform, which is why a copy showed up in the middle of the page instead of its corner. Mounted on the root element it only follows the viewport.
+  - **Watched, not checked three times**: a MutationObserver (200 ms debounced) plus a five-second fallback replaces those three one-off checks, so a duplicate that appears minutes later is removed as well, and a panel the site moves into another container is put back on the root element.
+  - **Two scripts at once have one owner**: the instance that boots last takes the page over through `window.__FAB_BFG_OWNER`; the older copy drops its own panel and pauses instead of the two deleting each other's work and flickering.
 
 - **v3.8.4** — what changed:
   - **A refused index request no longer reads as the end of the catalogue**: on a failed index call the old code logged one line, slept 1.5s and returned with every counter untouched, so the main loop asked for the same cursor again and again - the scan froze at whatever count it had reached and nothing could be imported any more while the panel still said "scanning". Failures are now counted, backed off at 5, 10, 20, 40 seconds and so on, and after eight in a row the run stops and names the status, e.g. "Stopped: index refused status=429".
