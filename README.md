@@ -52,6 +52,12 @@
 
 ## 版本历史
 
+- **v3.8.8** — 主要变化：
+  - **把服务器错误从限速里分出来**：FAB 对个别 listing 的 `add-to-library` 会稳定回 500（本次复现的是 `0a2af251`，一个在免费搜索里出现的付费档）。旧逻辑把 `>=500` 和 `429` 当成同一件事：并发从 10 一路降到 6 甚至更低，面板写「被限速」，再加上全局暂停闸门，一轮跑不了多久就停住——这正是「运行一小会儿就限速」的来源。现在只有 429 才降并发；5xx 单独计数，同一条 listing 最多请求两次即记为失败，连续 5 次才暂停 15 秒，暂停提示写「服务器出错」而不是「限速中」。
+  - **购物车写满不再拖死整轮**：购物车加购连续 3 次回 5xx 时判定为购物车已满，提示先结账，并停止继续加购；同一轮里的普通入库不受影响。
+  - **同一个浏览器只允许一份脚本在跑**：运行期间在 `localStorage` 写一把 9 秒过期的锁，每 3 秒续期，结束或点「停止」立即释放。第二份脚本（另一个标签页、另一份旧版本）点开始会提示「另一个脚本实例正在运行」并退出，不再出现两份脚本同时领同一批资产、互相覆盖进度。
+  - 实测：同一个付费 listing 连续 500 时，并发保持 10、无暂停、失败按条记录；人为放一把他人持锁后点「开始入库」被拒绝；锁随运行结束释放。
+
 - **v3.8.6** — 主要变化：
   - **只跑顶层文档，不再在子框架里起第二份**：FAB 的 3D 预览放在子框架（iframe）里，userscript 会注入每一个匹配 `@match` 的框架。框架里那份脚本在**自己的文档**里另建一个面板，两个文档互相看不到对方的节点，任何顶层去重都不可能清掉它——这就是预览区中间那张卡片的来源。现在脚本在非顶层文档直接返回，元数据同时加上 `@noframes`。
   - 实测对照（同一页面，父文档 + 同源子框架各加载一份脚本）：3.8.5 父文档 1 个面板、子框架内 1 个面板且子框架存在脚本实例；3.8.6 父文档 1 个、子框架 0 个且子框架内无脚本实例。
@@ -179,6 +185,12 @@ A Tampermonkey script that collects all free assets from the FAB marketplace int
 - If FAB starts throttling, the script slows down and waits by itself — a short pause is enough
 
 ## Version History
+
+- **v3.8.8** — what changed:
+  - **Server errors are no longer treated as rate limiting**: FAB answers 500 for a few listings on `add-to-library` every time (reproduced with `0a2af251`, a paid tier that shows up in the free search). The old code handled `>=500` exactly like `429`: concurrency stepped down from 10 to 6 and lower, the panel said "throttled", and the global pause gate stopped the run after a short while - which is where "it slows down after a moment" came from. Now only 429 lowers concurrency; 5xx is counted apart, one listing is tried twice at most and then filed as failed, and five in a row pauses 15 seconds under a "server error" status instead of a throttle status.
+  - **A full cart no longer stalls the run**: three consecutive 5xx from `cart/items` is read as a full cart - the run says to check out and stops adding, while ordinary claims in the same run keep going.
+  - **One copy of the script per browser**: a 9-second lease in `localStorage`, renewed every 3 seconds and released on finish or Stop. A second copy - another tab, or an older version - is told another instance is running and exits, so two copies can no longer claim the same assets and overwrite each other's progress.
+  - Verified: with the same paid listing answering 500, concurrency stays at 10 and nothing pauses; a foreign lease makes Start refuse; the lease is released when the run ends.
 
 - **v3.8.6** — what changed:
   - **Only the top document runs, no second copy inside a frame**: Fab keeps its 3D preview in an iframe, and a userscript is injected into every frame that matches `@match`. The copy inside that frame builds its own panel in its own document, and neither document can see the other's nodes, so no de-duplication in the top document could ever remove it - that is where the card in the middle of the preview came from. The script now returns immediately in any non-top document, and `@noframes` is declared in the metadata.

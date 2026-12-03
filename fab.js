@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        FAB Free Asset Getter
 // @namespace   https://greasyfork.org/en/users/313682-没拖鞋
-// @version     3.8.6
+// @version     3.8.8
 // @description Bulk-import free FAB assets (whole free catalogue or one seller) into your library through the FAB API: streaming scan-and-import in adjustable batches, optional ownership check, resumable cursor. Fork of the original by subtixx.
 // @author      noslipper
 // @homepageURL https://greasyfork.org/zh-CN/scripts/534044-fab-free-asset-getter
@@ -183,6 +183,11 @@
             logRestored: "Restored local state: cursor page {0} · {1} imported",
             logStoreFail: "Could not save local state: {0}",
             logThrottled: "Throttled (status={0}), concurrency down to {1}",
+            statusServerHold: "Server error - pausing {0}s",
+            logServerError: "Server error status={0} ({1} in a row), retrying - this is not a rate limit",
+            logServerHold: "Five server errors in a row: pausing {0}s, then carrying on",
+            statusOtherRunning: "Another copy of the script is running",
+            toastOtherRunning: "Another tab or frame is already importing with this script - close it or press Stop there first",
             logMaxPages: "Hit the per-run page cap ({0}), stopping here",
             logIndexFail: "Search request failed status={0}, retrying",
             logIndexBackoff: "Index request failed status={0} (attempt {1}), retrying in {2}s",
@@ -270,6 +275,11 @@
             logRestored: "恢复本地记录：游标第 {0} 页 · 已入库 {1} 条",
             logStoreFail: "本地记录写入失败：{0}",
             logThrottled: "被限速（status={0}），并发降到 {1}",
+            statusServerHold: "服务器出错 · 暂停 {0}s",
+            logServerError: "服务器错误 status={0}（连续 {1} 次），正在重试——这不是限速",
+            logServerHold: "连续 5 次服务器错误：暂停 {0}s 后继续",
+            statusOtherRunning: "另一个脚本实例正在运行",
+            toastOtherRunning: "另一个标签页或框架里已有本脚本在入库，请先关掉它或在那里点「停止」",
             logMaxPages: "达到单次扫描上限 {0} 页，本次到此为止",
             logIndexFail: "索引页请求失败 status={0}，稍后重试",
             logIndexBackoff: "索引页失败 status={0}（第 {1} 次），{2}s 后重试",
@@ -357,6 +367,11 @@
             logRestored: "恢復本機紀錄：游標第 {0} 頁 · 已入庫 {1} 筆",
             logStoreFail: "本機紀錄寫入失敗：{0}",
             logThrottled: "被限速（status={0}），併發降到 {1}",
+            statusServerHold: "伺服器出錯 · 暫停 {0}s",
+            logServerError: "伺服器錯誤 status={0}（連續 {1} 次），正在重試——這不是限速",
+            logServerHold: "連續 5 次伺服器錯誤：暫停 {0}s 後繼續",
+            statusOtherRunning: "另一個腳本實例正在執行",
+            toastOtherRunning: "另一個分頁或框架裡已有本腳本在入庫，請先關掉它或在該處按「停止」",
             logMaxPages: "達到單次掃描上限 {0} 頁，本次到此為止",
             logIndexFail: "索引頁請求失敗 status={0}，稍後重試",
             logIndexBackoff: "索引頁失敗 status={0}（第 {1} 次），{2}s 後重試",
@@ -444,6 +459,11 @@
             logRestored: "ローカル記録を復元：カーソル {0} ページ · {1} 件取り込み済み",
             logStoreFail: "ローカル記録の保存に失敗：{0}",
             logThrottled: "制限されています（status={0}）。並列を {1} に下げました",
+            statusServerHold: "サーバーエラー · {0}s 停止中",
+            logServerError: "サーバーエラー status={0}（{1} 回連続）、再試行中 — レート制限ではありません",
+            logServerHold: "サーバーエラーが 5 回連続：{0}s 停止してから続行します",
+            statusOtherRunning: "別のスクリプトが実行中です",
+            toastOtherRunning: "別のタブまたはフレームで本スクリプトが取り込み中です。先に閉じるか、そちらで停止してください",
             logMaxPages: "1 回の走査上限 {0} ページに達しました",
             logIndexFail: "検索リクエスト失敗 status={0}。後で再試行します",
             logIndexBackoff: "検索リクエスト失敗 status={0}（{1} 回目）、{2}s 後に再試行",
@@ -531,6 +551,11 @@
             logRestored: "로컬 기록 복원: 커서 {0} 페이지 · {1}개 가져옴",
             logStoreFail: "로컬 기록 저장 실패: {0}",
             logThrottled: "속도 제한(status={0}), 동시를 {1}로 낮춤",
+            statusServerHold: "서버 오류 · {0}초 멈춤",
+            logServerError: "서버 오류 status={0} ({1}회 연속), 재시도 중 — 속도 제한이 아닙니다",
+            logServerHold: "서버 오류가 5회 연속 발생: {0}초 멈춘 뒤 계속합니다",
+            statusOtherRunning: "다른 스크립트 인스턴스가 실행 중입니다",
+            toastOtherRunning: "다른 탭이나 프레임에서 이미 이 스크립트가 가져오는 중입니다. 먼저 닫거나 그쪽에서 중지하세요",
             logMaxPages: "1회 스캔 상한 {0} 페이지 도달, 여기서 종료",
             logIndexFail: "검색 요청 실패 status={0}, 잠시 후 재시도",
             logIndexBackoff: "검색 요청 실패 status={0} ({1}번째), {2}초 후 재시도",
@@ -618,6 +643,11 @@
             logRestored: "Lokaler Stand wiederhergestellt: Cursor Seite {0} · {1} importiert",
             logStoreFail: "Lokaler Stand nicht speicherbar: {0}",
             logThrottled: "Gedrosselt (status={0}), Parallelität auf {1} gesenkt",
+            statusServerHold: "Serverfehler - {0}s Pause",
+            logServerError: "Serverfehler status={0} ({1} in Folge), neuer Versuch - das ist keine Drosselung",
+            logServerHold: "Fünf Serverfehler in Folge: {0}s Pause, dann weiter",
+            statusOtherRunning: "Eine andere Kopie des Skripts läuft",
+            toastOtherRunning: "In einem anderen Tab oder Frame importiert dieses Skript bereits - schließe ihn oder stoppe dort",
             logMaxPages: "Seitenlimit pro Lauf ({0}) erreicht, hier beendet",
             logIndexFail: "Suchanfrage fehlgeschlagen status={0}, später erneut",
             logIndexBackoff: "Index-Anfrage fehlgeschlagen status={0} (Versuch {1}), neuer Versuch in {2}s",
@@ -705,6 +735,11 @@
             logRestored: "État local restauré : curseur page {0} · {1} importés",
             logStoreFail: "Échec d'enregistrement local : {0}",
             logThrottled: "Limité (status={0}), parallélisme réduit à {1}",
+            statusServerHold: "Erreur serveur - pause {0}s",
+            logServerError: "Erreur serveur status={0} ({1} de suite), nouvelle tentative - ce n’est pas une limitation",
+            logServerHold: "Cinq erreurs serveur de suite : pause de {0}s, puis on continue",
+            statusOtherRunning: "Une autre copie du script est en cours",
+            toastOtherRunning: "Un autre onglet ou cadre importe déjà avec ce script - fermez-le ou arrêtez-le là-bas",
             logMaxPages: "Limite de pages par exécution ({0}) atteinte, arrêt ici",
             logIndexFail: "Requête de recherche échouée status={0}, nouvelle tentative",
             logIndexBackoff: "Requête d'index échouée status={0} (essai {1}), nouvelle tentative dans {2}s",
@@ -792,6 +827,11 @@
             logRestored: "Estado local restaurado: cursor página {0} · {1} importados",
             logStoreFail: "No se pudo guardar el estado local: {0}",
             logThrottled: "Limitado (status={0}), concurrencia reducida a {1}",
+            statusServerHold: "Error del servidor: pausa {0}s",
+            logServerError: "Error del servidor status={0} ({1} seguidos), reintentando - esto no es un límite de velocidad",
+            logServerHold: "Cinco errores de servidor seguidos: pausa de {0}s y continúa",
+            statusOtherRunning: "Otra copia del script está en marcha",
+            toastOtherRunning: "Otra pestaña o marco ya está importando con este script: ciérrala o deténla allí",
             logMaxPages: "Límite de páginas por ejecución ({0}) alcanzado, se detiene aquí",
             logIndexFail: "Búsqueda falló status={0}, reintentando",
             logIndexBackoff: "Petición de índice fallida status={0} (intento {1}), reintento en {2}s",
@@ -879,6 +919,11 @@
             logRestored: "Estado local restaurado: cursor página {0} · {1} importados",
             logStoreFail: "No se pudo guardar el estado local: {0}",
             logThrottled: "Limitado (status={0}), concurrencia reducida a {1}",
+            statusServerHold: "Error del servidor: pausa {0}s",
+            logServerError: "Error del servidor status={0} ({1} seguidos), reintentando - esto no es un límite de velocidad",
+            logServerHold: "Cinco errores de servidor seguidos: pausa de {0}s y sigue",
+            statusOtherRunning: "Otra copia del script está en ejecución",
+            toastOtherRunning: "Otra pestaña o marco ya está importando con este script: ciérrala o deténla allí",
             logMaxPages: "Límite de páginas por ejecución ({0}) alcanzado, se detiene aquí",
             logIndexFail: "Búsqueda falló status={0}, reintentando",
             logIndexBackoff: "Petición de índice fallida status={0} (intento {1}), reintento en {2}s",
@@ -966,6 +1011,11 @@
             logRestored: "Stato locale ripristinato: cursore pagina {0} · {1} importati",
             logStoreFail: "Impossibile salvare lo stato locale: {0}",
             logThrottled: "Limitato (status={0}), concorrenza ridotta a {1}",
+            statusServerHold: "Errore del server - pausa {0}s",
+            logServerError: "Errore del server status={0} ({1} di fila), nuovo tentativo - non è un limite di velocità",
+            logServerHold: "Cinque errori del server di fila: pausa di {0}s, poi si continua",
+            statusOtherRunning: "Un'altra copia dello script è in esecuzione",
+            toastOtherRunning: "Un'altra scheda o frame sta già importando con questo script: chiudila o fermala lì",
             logMaxPages: "Limite pagine per esecuzione ({0}) raggiunto, mi fermo qui",
             logIndexFail: "Richiesta di ricerca fallita status={0}, riprovo",
             logIndexBackoff: "Richiesta indice non riuscita status={0} (tentativo {1}), nuovo tentativo tra {2}s",
@@ -1053,6 +1103,11 @@
             logRestored: "Przywrócono stan lokalny: kursor strona {0} · zaimportowano {1}",
             logStoreFail: "Nie udało się zapisać stanu lokalnego: {0}",
             logThrottled: "Limitowanie (status={0}), równoległość obniżona do {1}",
+            statusServerHold: "Błąd serwera - pauza {0}s",
+            logServerError: "Błąd serwera status={0} ({1} z rzędu), ponawianie - to nie jest limit tempa",
+            logServerHold: "Pięć błędów serwera z rzędu: pauza {0}s i kontynuacja",
+            statusOtherRunning: "Działa inna kopia skryptu",
+            toastOtherRunning: "Inna karta lub ramka już importuje tym skryptem - zamknij ją albo zatrzymaj tam",
             logMaxPages: "Osiągnięto limit stron na uruchomienie ({0}), kończę",
             logIndexFail: "Zapytanie wyszukiwania nieudane status={0}, ponawiam",
             logIndexBackoff: "Żądanie indeksu nie powiodło się status={0} (próba {1}), ponowna próba za {2}s",
@@ -1140,6 +1195,11 @@
             logRestored: "Estado local restaurado: cursor página {0} · {1} importados",
             logStoreFail: "Falha ao salvar o estado local: {0}",
             logThrottled: "Limitado (status={0}), concorrência reduzida para {1}",
+            statusServerHold: "Erro do servidor - pausa de {0}s",
+            logServerError: "Erro do servidor status={0} ({1} seguidos), tentando de novo - isto não é limite de velocidade",
+            logServerHold: "Cinco erros do servidor seguidos: pausa de {0}s e continua",
+            statusOtherRunning: "Outra cópia do script está rodando",
+            toastOtherRunning: "Outra aba ou frame já está importando com este script - feche-a ou pare lá",
             logMaxPages: "Limite de páginas por execução ({0}) atingido, parando aqui",
             logIndexFail: "Pesquisa falhou status={0}, tentando de novo",
             logIndexBackoff: "Requisição de índice falhou status={0} (tentativa {1}), nova tentativa em {2}s",
@@ -1227,6 +1287,11 @@
             logRestored: "Локальное состояние восстановлено: курсор страница {0} · импортировано {1}",
             logStoreFail: "Не удалось сохранить локальное состояние: {0}",
             logThrottled: "Ограничение (status={0}), потоки снижены до {1}",
+            statusServerHold: "Ошибка сервера — пауза {0} с",
+            logServerError: "Ошибка сервера status={0} ({1} подряд), повтор — это не ограничение скорости",
+            logServerHold: "Пять ошибок сервера подряд: пауза {0} с, затем продолжаем",
+            statusOtherRunning: "Работает другая копия скрипта",
+            toastOtherRunning: "В другой вкладке или фрейме этот скрипт уже импортирует — закройте её или остановите там",
             logMaxPages: "Достигнут лимит страниц за запуск ({0}), останавливаюсь",
             logIndexFail: "Запрос поиска не удался status={0}, повторяю",
             logIndexBackoff: "Запрос индекса не выполнен status={0} (попытка {1}), повтор через {2} с",
@@ -1314,6 +1379,11 @@
             logRestored: "Yerel kayıt geri yüklendi: imleç {0}. sayfa · {1} aktarıldı",
             logStoreFail: "Yerel kayıt yazılamadı: {0}",
             logThrottled: "Sınırlandırıldı (status={0}), eşzamanlılık {1} değerine düştü",
+            statusServerHold: "Sunucu hatası - {0}s duraklama",
+            logServerError: "Sunucu hatası status={0} (üst üste {1}), yeniden deneniyor - bu bir hız sınırı değil",
+            logServerHold: "Üst üste beş sunucu hatası: {0}s duraklama, sonra devam",
+            statusOtherRunning: "Betiğin başka bir kopyası çalışıyor",
+            toastOtherRunning: "Başka bir sekme veya çerçeve bu betikle içe aktarıyor - önce onu kapatın ya da durdurun",
             logMaxPages: "Çalıştırma başına sayfa sınırı ({0}) aşıldı, burada duruyorum",
             logIndexFail: "Arama isteği başarısız status={0}, yeniden deniyorum",
             logIndexBackoff: "Dizin isteği başarısız status={0} (deneme {1}), {2}s sonra yeniden denenecek",
@@ -1402,6 +1472,11 @@
             logRestored: "تم استعادة الحالة المحلية: المؤشر الصفحة {0} · أُضيف {1}",
             logStoreFail: "تعذّر حفظ الحالة المحلية: {0}",
             logThrottled: "تقييد (status={0})، خُفّض التوازي إلى {1}",
+            statusServerHold: "خطأ في الخادم - إيقاف {0} ثانية",
+            logServerError: "خطأ في الخادم status={0} ({1} مرات متتالية)، إعادة المحاولة - هذا ليس حدًا للسرعة",
+            logServerHold: "خمسة أخطاء خادم متتالية: إيقاف مؤقت {0} ثانية ثم المتابعة",
+            statusOtherRunning: "نسخة أخرى من السكربت قيد التشغيل",
+            toastOtherRunning: "هناك تبويب أو إطار آخر يستورد بهذا السكربت - أغلقه أو أوقفه أولًا",
             logMaxPages: "بلغنا حد الصفحات لكل تشغيل ({0})، توقف هنا",
             logIndexFail: "فشل طلب البحث status={0}، أعيد المحاولة",
             logIndexBackoff: "فشل طلب الفهرس status={0} (المحاولة {1})، إعادة المحاولة بعد {2} ثانية",
@@ -1725,12 +1800,51 @@
     }
 
     function noteSuccess() {
+        runtime.serverErrorStreak = 0;
         runtime.successStreak++;
         if (runtime.successStreak >= 30 && runtime.concurrency < CONFIG.maxConcurrency) {
             runtime.concurrency++;
             runtime.successStreak = 0;
             render();
         }
+    }
+
+    // A 5xx is Fab failing on one request, not the account being throttled. They
+    // were handled as one thing, so a single broken listing halved the
+    // concurrency and the panel announced "throttled" when nothing was throttled.
+    function noteServerError(status) {
+        runtime.serverErrorStreak = (runtime.serverErrorStreak || 0) + 1;
+        log(t("logServerError", status, runtime.serverErrorStreak));
+        if (runtime.serverErrorStreak >= 5) {
+            runtime.serverErrorStreak = 0;
+            holdFor(15000, status, "server");
+            log(t("logServerHold", 15));
+        }
+    }
+
+    // Two copies of the script in one browser share localStorage, which every
+    // frame and every copy can read. Two importers at once double the request
+    // rate and claim the same assets twice - that is what made one browser look
+    // throttled while the other was fine.
+    const RUN_LOCK = "fab_bfg_runlock_v3";
+    function lockHolder() {
+        try {
+            const raw = localStorage.getItem(RUN_LOCK);
+            if (!raw) return null;
+            const v = JSON.parse(raw);
+            if (!v || !v.id) return null;
+            if (Date.now() - (v.ts || 0) > 9000) return null;
+            return v;
+        } catch (e) { return null; }
+    }
+    function lockBeat() {
+        try { localStorage.setItem(RUN_LOCK, JSON.stringify({ id: INSTANCE_ID, ts: Date.now() })); } catch (e) { /* ignore */ }
+    }
+    function lockRelease() {
+        try {
+            const v = lockHolder();
+            if (v && v.id === INSTANCE_ID) localStorage.removeItem(RUN_LOCK);
+        } catch (e) { /* ignore */ }
     }
 
     // The panel only keeps the last log line, and the interesting run is always
@@ -1758,11 +1872,12 @@
         return 0;
     }
 
-    function holdFor(ms, status) {
+    function holdFor(ms, status, kind) {
         if (!ms) return;
         const until = Date.now() + ms;
         if (until <= (runtime.holdUntil || 0)) return;
         runtime.holdUntil = until;
+        runtime.holdKind = kind || "throttle";
         log(t("logHold", Math.round(ms / 1000), status));
     }
 
@@ -1772,7 +1887,8 @@
         while (!runtime.aborted) {
             const left = (runtime.holdUntil || 0) - Date.now();
             if (left <= 0) return;
-            setStatus(t("statusHold", Math.ceil(left / 1000)));
+            const secs = Math.ceil(left / 1000);
+            setStatus(t(runtime.holdKind === "server" ? "statusServerHold" : "statusHold", secs));
             await sleep(Math.min(left, 1000));
         }
     }
@@ -1809,7 +1925,8 @@
 
                 status = r.status;
                 if (r.status === 429 || r.status >= 500 || ct.indexOf("json") < 0) {
-                    noteThrottled(r.status);
+                    if (r.status === 429) noteThrottled(r.status);
+                    else if (r.status >= 500) noteServerError(r.status);
                     if (r.status === 429) {
                         recordFail("throttle", 429, url);
                         holdFor(retryAfterMs(r) || (attempt >= retries - 1 ? 30000 : 0), 429);
@@ -1951,6 +2068,7 @@
                     credentials: "same-origin"
                 });
                 if (r.status === 200 || r.status === 201) {
+                    runtime.cartErrors = 0;
                     noteSuccess();
                     let itemUid = "";
                     let unitPrice = 0;
@@ -1964,9 +2082,24 @@
                 if (r.status === 401) return { ok: false, status: 401, auth: true };
                 const txt = await r.text().catch(function () { return ""; });
                 if (/already|exists|已在|重复/i.test(txt)) return { ok: true, already: true };
-                if (r.status === 429 || r.status >= 500) {
+                if (r.status === 429) {
                     noteThrottled(r.status);
                     await sleep(1000 + attempt * 1500);
+                    continue;
+                }
+                if (r.status >= 500) {
+                    // A full cart answers 500 on every add and the site pops its
+                    // own "something went wrong". Walking the throttle ladder on
+                    // that is what made the run stop for good a little before a
+                    // hundred items; stop feeding the cart instead and say so.
+                    recordFail("cart", r.status, "/i/cart/items");
+                    runtime.cartErrors = (runtime.cartErrors || 0) + 1;
+                    if (runtime.cartErrors >= 3) {
+                        runtime.cartFull = true;
+                        noteCartFull();
+                        return { ok: false, status: r.status, cartFull: true };
+                    }
+                    await sleep(600 + attempt * 600);
                     continue;
                 }
                 return { ok: false, status: r.status, body: txt };
@@ -2199,7 +2332,7 @@
         // A transport failure is not an answer: the claim may still go through on
         // the next attempt, so it gets two extra tries on a slower ladder than a
         // real HTTP refusal.
-        const attempts = CONFIG.retries + 2;
+        let attempts = CONFIG.retries + 2;
         let lastHttp = null;
         for (let attempt = 0; attempt <= attempts; attempt++) {
             if (runtime.aborted) return { ok: false, aborted: true };
@@ -2221,10 +2354,26 @@
                 if (/already|exists|已在|已保存|已添加|已拥有|重复/i.test(txt)) {
                     return { ok: true, already: true };
                 }
-                if (r.status === 429 || r.status >= 500) {
-                    noteThrottled(r.status);
+                if (r.status >= 500) {
+                    // The claim endpoint answers 500 for a handful of listings
+                    // every single time. Retrying one of them five times used to
+                    // walk the whole throttle ladder - concurrency down, a long
+                    // pause, "throttled" on the panel - which is what made a run
+                    // look rate limited after a minute or two. One quick second
+                    // look, then let the caller file it as failed.
                     recordFail("claim", r.status, "/i/listings/" + uid + "/add-to-library");
-                    if (r.status === 429) holdFor(retryAfterMs(r) || (attempt >= attempts - 1 ? 30000 : 0), 429);
+                    if (attempt >= 1) {
+                        await sleep(800 + Math.random() * 400);
+                        return { ok: false, status: r.status, body: txt.slice(0, 200) };
+                    }
+                    lastHttp = { status: r.status, body: txt.slice(0, 200) };
+                    await sleep(900);
+                    continue;
+                }
+                if (r.status === 429) {
+                    noteThrottled(r.status);
+                    recordFail("claim", 429, "/i/listings/" + uid + "/add-to-library");
+                    holdFor(retryAfterMs(r) || (attempt >= attempts - 1 ? 30000 : 0), 429);
                     lastHttp = { status: r.status, body: txt.slice(0, 200) };
                     await sleep(1500 + attempt * 2500 + Math.random() * 800);
                     continue;
@@ -2823,8 +2972,15 @@
         if (isCheckoutPage()) { log(t("logCheckoutNoScan")); return; }
         if (runtime.running) { log(t("logAlreadyRunning")); return; }
         if (!getCSRFToken()) { toast(t("toastCsrf"), "error", 5000); return; }
+        const other = lockHolder();
+        if (other && other.id !== INSTANCE_ID) {
+            setStatus(t("statusOtherRunning"));
+            toast(t("toastOtherRunning"), "error", 9000);
+            return;
+        }
 
         loadStore();
+        lockBeat();
         runtime.running = true;
         runtime.aborted = false;
         runtime.paused = false;
@@ -2913,6 +3069,7 @@
             runtime.lastError = (e && e.fatal) || String((e && e.message) || e);
         } finally {
             runtime.running = false;
+            lockRelease();
             render();
         }
     }
@@ -2971,6 +3128,7 @@
     function stop() {
         runtime.aborted = true;
         runtime.running = false;
+        lockRelease();
         saveStore();
         setStatus(t("statusStopped", runtime.queue.length));
         render();
@@ -3586,7 +3744,7 @@
             cursor: "move", userSelect: "none", touchAction: "none"
         });
         const title = document.createElement("strong");
-        title.textContent = t("name") + " v3.8.6";
+        title.textContent = t("name") + " v3.8.8";
         title.id = "fab-bfg-title";
         title.style.cssText = "font-size:13px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap";
         const headRight = document.createElement("span");
@@ -4236,6 +4394,12 @@
         setTimeout(function () { clampPanel(); syncFeedBottom(); }, 900);
         window.addEventListener("resize", syncFeedBottom);
         setInterval(paintTick, 700);
+        // Keeps the run lock fresh while a run is going, and lets go of it the
+        // moment the run ends, so a second copy can start afterwards.
+        setInterval(function () {
+            if (runtime.running) lockBeat();
+            else lockRelease();
+        }, 3000);
         setInterval(autoScrollStep, 450);
         window.addEventListener("scroll", paintTick, { passive: true });
     }
