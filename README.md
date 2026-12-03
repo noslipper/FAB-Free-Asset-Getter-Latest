@@ -52,6 +52,10 @@
 
 ## 版本历史
 
+- **v3.8.6** — 主要变化：
+  - **只跑顶层文档，不再在子框架里起第二份**：FAB 的 3D 预览放在子框架（iframe）里，userscript 会注入每一个匹配 `@match` 的框架。框架里那份脚本在**自己的文档**里另建一个面板，两个文档互相看不到对方的节点，任何顶层去重都不可能清掉它——这就是预览区中间那张卡片的来源。现在脚本在非顶层文档直接返回，元数据同时加上 `@noframes`。
+  - 实测对照（同一页面，父文档 + 同源子框架各加载一份脚本）：3.8.5 父文档 1 个面板、子框架内 1 个面板且子框架存在脚本实例；3.8.6 父文档 1 个、子框架 0 个且子框架内无脚本实例。
+
 - **v3.8.5** — 主要变化：
   - **任何情况下只保留一个面板**：此前去重只比对 `id`，而且在 0.25、1.2、4 秒查三次就结束，脚本里的两处“先查再建”仍可能同时通过，站点在路由切换时复制出的子树也会带着同一个 `id` 留在页面上，于是出现两个卡片。现在改为按节点身份判定，只保留本实例那一个，其余一律移除。
   - **面板挂到 `<html>`**：`position: fixed` 的元素如果祖先带 `transform`，会相对该祖先定位——这就是副本出现在页面中间、而不是右上角的原因。挂到根元素后位置只跟视口有关。
@@ -175,6 +179,10 @@ A Tampermonkey script that collects all free assets from the FAB marketplace int
 - If FAB starts throttling, the script slows down and waits by itself — a short pause is enough
 
 ## Version History
+
+- **v3.8.6** — what changed:
+  - **Only the top document runs, no second copy inside a frame**: Fab keeps its 3D preview in an iframe, and a userscript is injected into every frame that matches `@match`. The copy inside that frame builds its own panel in its own document, and neither document can see the other's nodes, so no de-duplication in the top document could ever remove it - that is where the card in the middle of the preview came from. The script now returns immediately in any non-top document, and `@noframes` is declared in the metadata.
+  - **Measured on the same page** (a parent document and a same-origin frame each loading the script): 3.8.5 gave one panel in the parent and one inside the frame, with a live script instance there; 3.8.6 gives one panel in the parent, none in the frame, and no script instance in the frame.
 
 - **v3.8.5** — what changed:
   - **One panel, always**: the old de-duplication compared the id only and stopped looking after three checks at 0.25, 1.2 and 4 seconds. Two copies of the script could still pass the "check then build" test at the same moment, and a subtree the site cloned on a route change kept the same id, so two cards appeared. Ownership is now decided by node identity: this instance's panel is the only one kept.

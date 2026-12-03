@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        FAB Free Asset Getter
 // @namespace   https://greasyfork.org/en/users/313682-没拖鞋
-// @version     3.8.5
+// @version     3.8.6
 // @description Bulk-import free FAB assets (whole free catalogue or one seller) into your library through the FAB API: streaming scan-and-import in adjustable batches, optional ownership check, resumable cursor. Fork of the original by subtixx.
 // @author      noslipper
 // @homepageURL https://greasyfork.org/zh-CN/scripts/534044-fab-free-asset-getter
@@ -9,6 +9,7 @@
 // @updateURL   https://update.greasyfork.org/scripts/534044/FAB%20Free%20Asset%20Getter.meta.js
 // @supportURL  https://github.com/noslipper/FAB-Free-Asset-Getter-Latest/issues
 // @match       https://www.fab.com/*
+// @noframes
 // @grant       none
 // @license     AGPL-3.0-or-later
 // @icon        https://www.google.com/s2/favicons?sz=64&domain=fab.com
@@ -16,6 +17,13 @@
 
 (function () {
     "use strict";
+
+    // Fab embeds its 3D preview in a frame, and an injected userscript runs in
+    // every frame that matches @match. A copy inside that frame draws its own
+    // panel into that frame's document: neither copy can see the other's panel,
+    // so no amount of de-duplication in the top document can remove it - that is
+    // the second card, drawn inside the preview area. Only the top document runs.
+    if (window.top !== window.self) return;
 
     /* ------------------------------------------------------------------
      * v3.2.0 — streaming pipeline
@@ -3578,7 +3586,7 @@
             cursor: "move", userSelect: "none", touchAction: "none"
         });
         const title = document.createElement("strong");
-        title.textContent = t("name") + " v3.8.5";
+        title.textContent = t("name") + " v3.8.6";
         title.id = "fab-bfg-title";
         title.style.cssText = "font-size:13px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap";
         const headRight = document.createElement("span");
